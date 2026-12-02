@@ -1,4 +1,3 @@
-
 package com.example.phonecontroller
 
 import android.app.Activity
@@ -8,6 +7,7 @@ import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,6 +32,28 @@ class MainActivity : Activity() {
             text = "Open Accessibility Settings"
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        })
+
+        layout.addView(Button(this).apply {
+            text = "Test Tap Center"
+            setOnClickListener {
+                val service = PhoneControlService.instance
+
+                if (service == null) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Accessibility service is not connected",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    val success = service.testTapCenter()
+                    Toast.makeText(
+                        this@MainActivity,
+                        if (success) "Tap sent!" else "Tap failed",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         })
 
