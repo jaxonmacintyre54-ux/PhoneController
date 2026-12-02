@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_description">Allows PhoneController to perform gestures when you explicitly enable the service.</string>
+</resources>
