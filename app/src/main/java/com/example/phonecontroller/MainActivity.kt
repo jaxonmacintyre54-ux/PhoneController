@@ -1,10 +1,7 @@
-
 package com.example.phonecontroller
 
 import android.app.Activity
 import android.os.Bundle
-import android.content.Intent
-import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -20,18 +17,18 @@ class MainActivity : Activity() {
 
         layout.addView(TextView(this).apply {
             text = "PhoneController"
-            textSize = 28f
+            textSize = 26f
         })
 
         layout.addView(TextView(this).apply {
-            text = "Phone control setup"
+            text = "Starter app installed successfully."
             textSize = 18f
         })
 
         layout.addView(Button(this).apply {
-            text = "Open Accessibility Settings"
+            text = "Test"
             setOnClickListener {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                text = "App is working!"
             }
         })
 
