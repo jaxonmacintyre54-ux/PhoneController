@@ -1,10 +1,7 @@
-
 package com.example.phonecontroller
 
 import android.app.Activity
 import android.os.Bundle
-import android.content.Intent
-import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -18,26 +15,22 @@ class MainActivity : Activity() {
             setPadding(32, 48, 32, 32)
         }
 
-        val title = TextView(this).apply {
+        layout.addView(TextView(this).apply {
             text = "PhoneController"
-            textSize = 28f
-        }
+            textSize = 26f
+        })
 
-        val status = TextView(this).apply {
-            text = "Phone control setup"
+        layout.addView(TextView(this).apply {
+            text = "Starter app installed successfully."
             textSize = 18f
-        }
+        })
 
-        val accessibilityButton = Button(this).apply {
-            text = "Open Accessibility Settings"
+        layout.addView(Button(this).apply {
+            text = "Test"
             setOnClickListener {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                text = "App is working!"
             }
-        }
-
-        layout.addView(title)
-        layout.addView(status)
-        layout.addView(accessibilityButton)
+        })
 
         setContentView(layout)
     }
