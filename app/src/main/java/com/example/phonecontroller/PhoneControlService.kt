@@ -16,12 +16,17 @@ class PhoneControlService : AccessibilityService() {
         instance = this
     }
 
-    fun testTapCenter(): Boolean {
-        val path = Path()
-        path.moveTo(
-            resources.displayMetrics.widthPixels / 2f,
-            resources.displayMetrics.heightPixels / 2f
-        )
+    fun tapAt(x: Float, y: Float): Boolean {
+        val width = resources.displayMetrics.widthPixels
+        val height = resources.displayMetrics.heightPixels
+
+        if (x < 0 || y < 0 || x >= width || y >= height) {
+            return false
+        }
+
+        val path = Path().apply {
+            moveTo(x, y)
+        }
 
         val gesture = GestureDescription.Builder()
             .addStroke(
@@ -30,6 +35,13 @@ class PhoneControlService : AccessibilityService() {
             .build()
 
         return dispatchGesture(gesture, null, null)
+    }
+
+    fun testTapCenter(): Boolean {
+        return tapAt(
+            resources.displayMetrics.widthPixels / 2f,
+            resources.displayMetrics.heightPixels / 2f
+        )
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
