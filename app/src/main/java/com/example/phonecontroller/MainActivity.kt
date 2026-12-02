@@ -15,29 +15,11 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 
 class MainActivity : Activity() {
 
-    private val screenPermission = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == RESULT_OK && result.data != null) {
-            val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
-                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
-                putExtra(ScreenCaptureService.EXTRA_DATA, result.data)
-            }
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(serviceIntent)
-            } else {
-                startService(serviceIntent)
-            }
-
-            Toast.makeText(this, "Screen sharing started", Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(this, "Screen sharing permission denied", Toast.LENGTH_SHORT).show()
-        }
+    companion object {
+        private const val SCREEN_PERMISSION_REQUEST = 1001
     }
 
     private fun numberBox(hintText: String): EditText {
@@ -65,15 +47,25 @@ class MainActivity : Activity() {
             setOnClickListener {
                 val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE)
                     as MediaProjectionManager
-                screenPermission.launch(manager.createScreenCaptureIntent())
+
+                startActivityForResult(
+                    manager.createScreenCaptureIntent(),
+                    SCREEN_PERMISSION_REQUEST
+                )
             }
         })
 
         layout.addView(Button(this).apply {
             text = "Stop Screen Sharing"
             setOnClickListener {
-                stopService(Intent(this@MainActivity, ScreenCaptureService::class.java))
-                Toast.makeText(this@MainActivity, "Screen sharing stopped", Toast.LENGTH_SHORT).show()
+                stopService(
+                    Intent(this@MainActivity, ScreenCaptureService::class.java)
+                )
+                Toast.makeText(
+                    this@MainActivity,
+                    "Screen sharing stopped",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         })
 
@@ -91,6 +83,7 @@ class MainActivity : Activity() {
 
         val tapX = numberBox("Tap X")
         val tapY = numberBox("Tap Y")
+
         layout.addView(tapX)
         layout.addView(tapY)
 
@@ -101,10 +94,20 @@ class MainActivity : Activity() {
                 val y = tapY.text.toString().toFloatOrNull()
 
                 if (x == null || y == null) {
-                    Toast.makeText(this@MainActivity, "Enter X and Y", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Enter X and Y",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 } else {
-                    val success = PhoneControlService.instance?.tapAt(x, y) ?: false
-                    Toast.makeText(this@MainActivity, if (success) "Tap sent!" else "Tap failed", Toast.LENGTH_SHORT).show()
+                    val success =
+                        PhoneControlService.instance?.tapAt(x, y) ?: false
+
+                    Toast.makeText(
+                        this@MainActivity,
+                        if (success) "Tap sent!" else "Tap failed",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         })
@@ -133,10 +136,21 @@ class MainActivity : Activity() {
                 val ey = endY.text.toString().toFloatOrNull()
 
                 if (sx == null || sy == null || ex == null || ey == null) {
-                    Toast.makeText(this@MainActivity, "Fill in all four coordinates", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Fill in all four coordinates",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 } else {
-                    val success = PhoneControlService.instance?.swipe(sx, sy, ex, ey) ?: false
-                    Toast.makeText(this@MainActivity, if (success) "Swipe sent!" else "Swipe failed", Toast.LENGTH_SHORT).show()
+                    val success =
+                        PhoneControlService.instance?.swipe(sx, sy, ex, ey)
+                            ?: false
+
+                    Toast.makeText(
+                        this@MainActivity,
+                        if (success) "Swipe sent!" else "Swipe failed",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         })
@@ -144,5 +158,44 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         scroll.addView(layout)
         setContentView(scroll)
+    }
+
+    @Deprecated("Deprecated in Android API, retained for compatibility")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == SCREEN_PERMISSION_REQUEST) {
+            if (resultCode == RESULT_OK && data != null) {
+                val serviceIntent = Intent(
+                    this,
+                    ScreenCaptureService::class.java
+                ).apply {
+                    putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
+                    putExtra(ScreenCaptureService.EXTRA_DATA, data)
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(serviceIntent)
+                } else {
+                    startService(serviceIntent)
+                }
+
+                Toast.makeText(
+                    this,
+                    "Screen sharing started",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Screen sharing permission denied",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
     }
 }
