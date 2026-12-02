@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -23,11 +24,6 @@ class MainActivity : Activity() {
             textSize = 28f
         })
 
-        layout.addView(TextView(this).apply {
-            text = "Phone control setup"
-            textSize = 18f
-        })
-
         layout.addView(Button(this).apply {
             text = "Open Accessibility Settings"
             setOnClickListener {
@@ -35,19 +31,34 @@ class MainActivity : Activity() {
             }
         })
 
-        layout.addView(Button(this).apply {
-            text = "Test Tap Center"
-            setOnClickListener {
-                val service = PhoneControlService.instance
+        val xInput = EditText(this).apply {
+            hint = "X coordinate"
+            inputType = 2
+        }
+        layout.addView(xInput)
 
-                if (service == null) {
+        val yInput = EditText(this).apply {
+            hint = "Y coordinate"
+            inputType = 2
+        }
+        layout.addView(yInput)
+
+        layout.addView(Button(this).apply {
+            text = "Tap at Coordinates"
+            setOnClickListener {
+                val x = xInput.text.toString().toFloatOrNull()
+                val y = yInput.text.toString().toFloatOrNull()
+
+                if (x == null || y == null) {
                     Toast.makeText(
                         this@MainActivity,
-                        "Accessibility service is not connected",
+                        "Enter valid X and Y numbers",
                         Toast.LENGTH_SHORT
                     ).show()
                 } else {
-                    val success = service.testTapCenter()
+                    val service = PhoneControlService.instance
+                    val success = service?.tapAt(x, y) ?: false
+
                     Toast.makeText(
                         this@MainActivity,
                         if (success) "Tap sent!" else "Tap failed",
