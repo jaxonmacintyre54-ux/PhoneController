@@ -95,7 +95,12 @@ private fun checkServerConnection() {
             text = "PhoneController"
             textSize = 28f
         })
-
+layout.addView(Button(this).apply {
+    text = "Check Server Connection"
+    setOnClickListener {
+        checkServerConnection()
+    }
+})
         layout.addView(TextView(this).apply {
             text = "LIVE SCREEN PREVIEW"
             textSize = 18f
