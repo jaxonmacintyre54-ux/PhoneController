@@ -1,7 +1,11 @@
+
 name: Set Up PhoneController
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: write
@@ -9,13 +13,14 @@ permissions:
 jobs:
   setup:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Get repository
+        uses: actions/checkout@v4
 
       - name: Create project folders
         run: |
           mkdir -p app/src/main/java/com/example/phonecontroller
-          mkdir -p app/src/main/res/xml
 
       - name: Create Gradle settings
         run: |
@@ -50,16 +55,18 @@ jobs:
           android.useAndroidX=true
           EOF
 
-      - name: Save project files
+      - name: Create Android app
         run: |
           cat > app/build.gradle.kts <<'EOF'
           plugins {
               id("com.android.application")
               id("org.jetbrains.kotlin.android")
           }
+
           android {
               namespace = "com.example.phonecontroller"
               compileSdk = 35
+
               defaultConfig {
                   applicationId = "com.example.phonecontroller"
                   minSdk = 26
@@ -72,8 +79,12 @@ jobs:
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="PhoneController">
-                  <activity android:name=".MainActivity" android:exported="true">
+              <application
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:label="PhoneController">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
@@ -95,33 +106,58 @@ jobs:
           class MainActivity : Activity() {
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
+
                   val layout = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       setPadding(32, 48, 32, 32)
                   }
+
                   layout.addView(TextView(this).apply {
                       text = "PhoneController"
                       textSize = 26f
                   })
+
                   layout.addView(TextView(this).apply {
                       text = "Starter app installed successfully."
                       textSize = 18f
                   })
+
                   layout.addView(Button(this).apply {
                       text = "Test"
                       setOnClickListener {
                           text = "App is working!"
                       }
                   })
+
                   setContentView(layout)
               }
           }
           EOF
 
-      - name: Commit project files
+      - name: Save project files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add .
           git commit -m "Create Android project files" || echo "No changes"
           git push
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhoneController-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
