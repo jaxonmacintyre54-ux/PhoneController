@@ -1,17 +1,44 @@
+
 package com.example.phonecontroller
 
 import android.app.Activity
-import android.os.Bundle
+import android.content.Context
 import android.content.Intent
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 
 class MainActivity : Activity() {
+
+    private val screenPermission = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK && result.data != null) {
+            val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
+                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
+                putExtra(ScreenCaptureService.EXTRA_DATA, result.data)
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+
+            Toast.makeText(this, "Screen sharing started", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "Screen sharing permission denied", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private fun numberBox(hintText: String): EditText {
         return EditText(this).apply {
@@ -31,6 +58,23 @@ class MainActivity : Activity() {
         layout.addView(TextView(this).apply {
             text = "PhoneController"
             textSize = 28f
+        })
+
+        layout.addView(Button(this).apply {
+            text = "Start Live Screen Sharing"
+            setOnClickListener {
+                val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE)
+                    as MediaProjectionManager
+                screenPermission.launch(manager.createScreenCaptureIntent())
+            }
+        })
+
+        layout.addView(Button(this).apply {
+            text = "Stop Screen Sharing"
+            setOnClickListener {
+                stopService(Intent(this@MainActivity, ScreenCaptureService::class.java))
+                Toast.makeText(this@MainActivity, "Screen sharing stopped", Toast.LENGTH_SHORT).show()
+            }
         })
 
         layout.addView(Button(this).apply {
@@ -97,6 +141,8 @@ class MainActivity : Activity() {
             }
         })
 
-        setContentView(layout)
+        val scroll = ScrollView(this)
+        scroll.addView(layout)
+        setContentView(scroll)
     }
 }
