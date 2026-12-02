@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
 import android.provider.Settings
+import android.text.InputType
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -11,12 +12,20 @@ import android.widget.TextView
 import android.widget.Toast
 
 class MainActivity : Activity() {
+
+    private fun numberBox(hintText: String): EditText {
+        return EditText(this).apply {
+            hint = hintText
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(32, 48, 32, 32)
+            setPadding(32, 32, 32, 32)
         }
 
         layout.addView(TextView(this).apply {
@@ -25,45 +34,65 @@ class MainActivity : Activity() {
         })
 
         layout.addView(Button(this).apply {
-            text = "Open Accessibility Settings"
+            text = "Accessibility Settings"
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
         })
 
-        val xInput = EditText(this).apply {
-            hint = "X coordinate"
-            inputType = 2
-        }
-        layout.addView(xInput)
+        layout.addView(TextView(this).apply {
+            text = "CUSTOM TAP"
+            textSize = 18f
+        })
 
-        val yInput = EditText(this).apply {
-            hint = "Y coordinate"
-            inputType = 2
-        }
-        layout.addView(yInput)
+        val tapX = numberBox("Tap X")
+        val tapY = numberBox("Tap Y")
+        layout.addView(tapX)
+        layout.addView(tapY)
 
         layout.addView(Button(this).apply {
             text = "Tap at Coordinates"
             setOnClickListener {
-                val x = xInput.text.toString().toFloatOrNull()
-                val y = yInput.text.toString().toFloatOrNull()
+                val x = tapX.text.toString().toFloatOrNull()
+                val y = tapY.text.toString().toFloatOrNull()
 
                 if (x == null || y == null) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Enter valid X and Y numbers",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    Toast.makeText(this@MainActivity, "Enter X and Y", Toast.LENGTH_SHORT).show()
                 } else {
-                    val service = PhoneControlService.instance
-                    val success = service?.tapAt(x, y) ?: false
+                    val success = PhoneControlService.instance?.tapAt(x, y) ?: false
+                    Toast.makeText(this@MainActivity, if (success) "Tap sent!" else "Tap failed", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
 
-                    Toast.makeText(
-                        this@MainActivity,
-                        if (success) "Tap sent!" else "Tap failed",
-                        Toast.LENGTH_SHORT
-                    ).show()
+        layout.addView(TextView(this).apply {
+            text = "SWIPE"
+            textSize = 18f
+        })
+
+        val startX = numberBox("Start X")
+        val startY = numberBox("Start Y")
+        val endX = numberBox("End X")
+        val endY = numberBox("End Y")
+
+        layout.addView(startX)
+        layout.addView(startY)
+        layout.addView(endX)
+        layout.addView(endY)
+
+        layout.addView(Button(this).apply {
+            text = "Swipe"
+            setOnClickListener {
+                val sx = startX.text.toString().toFloatOrNull()
+                val sy = startY.text.toString().toFloatOrNull()
+                val ex = endX.text.toString().toFloatOrNull()
+                val ey = endY.text.toString().toFloatOrNull()
+
+                if (sx == null || sy == null || ex == null || ey == null) {
+                    Toast.makeText(this@MainActivity, "Fill in all four coordinates", Toast.LENGTH_SHORT).show()
+                } else {
+                    val success = PhoneControlService.instance?.swipe(sx, sy, ex, ey) ?: false
+                    Toast.makeText(this@MainActivity, if (success) "Swipe sent!" else "Swipe failed", Toast.LENGTH_SHORT).show()
                 }
             }
         })
