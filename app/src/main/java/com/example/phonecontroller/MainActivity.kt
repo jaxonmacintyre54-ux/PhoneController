@@ -50,7 +50,39 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_NUMBER
         }
     }
+private val networkExecutor = Executors.newSingleThreadExecutor()
 
+private fun checkServerConnection() {
+    networkExecutor.execute {
+        var connection: HttpURLConnection? = null
+
+        val message = try {
+            connection = URL("https://phonecontroller-1.onrender.com/")
+                .openConnection() as HttpURLConnection
+
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
+
+            if (connection.responseCode == 200) {
+                "Server connected!"
+            } else {
+                "Server error: ${connection.responseCode}"
+            }
+        } catch (e: Exception) {
+            "Connection failed: ${e.message}"
+        } finally {
+            connection?.disconnect()
+        }
+
+        runOnUiThread {
+            Toast.makeText(
+                this@MainActivity,
+                message,
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
