@@ -17,14 +17,12 @@ class PhoneControlService : AccessibilityService() {
     }
 
     fun tapAt(x: Float, y: Float): Boolean {
-        val width = resources.displayMetrics.widthPixels
-        val height = resources.displayMetrics.heightPixels
+        val width = resources.displayMetrics.widthPixels.toFloat()
+        val height = resources.displayMetrics.heightPixels.toFloat()
 
         if (x < 0 || y < 0 || x >= width || y >= height) return false
 
-        val path = Path().apply {
-            moveTo(x, y)
-        }
+        val path = Path().apply { moveTo(x, y) }
 
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 100))
@@ -40,16 +38,15 @@ class PhoneControlService : AccessibilityService() {
         endY: Float,
         duration: Long = 400
     ): Boolean {
-        val width = resources.displayMetrics.widthPixels
-        val height = resources.displayMetrics.heightPixels
+        val width = resources.displayMetrics.widthPixels.toFloat()
+        val height = resources.displayMetrics.heightPixels.toFloat()
 
-        if (startX !in 0f until width.toFloat() ||
-            endX !in 0f until width.toFloat() ||
-            startY !in 0f until height.toFloat() ||
-            endY !in 0f until height.toFloat()
+        if (startX < 0 || startX >= width ||
+            endX < 0 || endX >= width ||
+            startY < 0 || startY >= height ||
+            endY < 0 || endY >= height ||
+            duration < 100 || duration > 2000
         ) return false
-
-        if (duration !in 100L..2000L) return false
 
         val path = Path().apply {
             moveTo(startX, startY)
@@ -57,19 +54,10 @@ class PhoneControlService : AccessibilityService() {
         }
 
         val gesture = GestureDescription.Builder()
-            .addStroke(
-                GestureDescription.StrokeDescription(path, 0, duration)
-            )
+            .addStroke(GestureDescription.StrokeDescription(path, 0, duration))
             .build()
 
         return dispatchGesture(gesture, null, null)
-    }
-
-    fun testTapCenter(): Boolean {
-        return tapAt(
-            resources.displayMetrics.widthPixels / 2f,
-            resources.displayMetrics.heightPixels / 2f
-        )
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
