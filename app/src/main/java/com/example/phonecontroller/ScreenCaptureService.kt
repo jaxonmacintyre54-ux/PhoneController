@@ -13,7 +13,6 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
-import android.app.Service
 
 class ScreenCaptureService : Service() {
 
@@ -36,7 +35,6 @@ class ScreenCaptureService : Service() {
         flags: Int,
         startId: Int
     ): Int {
-
         createNotificationChannel()
 
         val notification = Notification.Builder(this, CHANNEL_ID)
@@ -47,8 +45,10 @@ class ScreenCaptureService : Service() {
 
         startForeground(1, notification)
 
-        val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
-            ?: Activity.RESULT_CANCELED
+        val resultCode = intent?.getIntExtra(
+            EXTRA_RESULT_CODE,
+            Activity.RESULT_CANCELED
+        ) ?: Activity.RESULT_CANCELED
 
         val data = if (Build.VERSION.SDK_INT >= 33) {
             intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
@@ -62,74 +62,82 @@ class ScreenCaptureService : Service() {
             return START_NOT_STICKY
         }
 
-        val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE)
-            as MediaProjectionManager
+        try {
+            val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE)
+                as MediaProjectionManager
 
-        projection = manager.getMediaProjection(resultCode, data)
+            projection = manager.getMediaProjection(resultCode, data)
 
-        val metrics = resources.displayMetrics
-        val width = metrics.widthPixels
-        val height = metrics.heightPixels
-        val density = metrics.densityDpi
+            // Android requires the callback before creating the virtual display.
+            projection?.registerCallback(
+                object : MediaProjection.Callback() {
+                    override fun onStop() {
+                        stopSelf()
+                    }
+                },
+                null
+            )
 
-        imageReader = ImageReader.newInstance(
-            width,
-            height,
-            PixelFormat.RGBA_8888,
-            2
-        )
+            val metrics = resources.displayMetrics
+            val width = metrics.widthPixels
+            val height = metrics.heightPixels
+            val density = metrics.densityDpi
 
-        imageReader?.setOnImageAvailableListener({ reader ->
-            val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+            imageReader = ImageReader.newInstance(
+                width,
+                height,
+                PixelFormat.RGBA_8888,
+                2
+            )
 
-            try {
-                val plane = image.planes[0]
-                val buffer = plane.buffer
-                val pixelStride = plane.pixelStride
-                val rowStride = plane.rowStride
-                val paddedWidth = rowStride / pixelStride
+            imageReader?.setOnImageAvailableListener({ reader ->
+                val image = reader.acquireLatestImage()
+                    ?: return@setOnImageAvailableListener
 
-                val paddedBitmap = Bitmap.createBitmap(
-                    paddedWidth,
-                    height,
-                    Bitmap.Config.ARGB_8888
-                )
+                try {
+                    val plane = image.planes[0]
+                    val buffer = plane.buffer
+                    val pixelStride = plane.pixelStride
+                    val rowStride = plane.rowStride
+                    val paddedWidth = rowStride / pixelStride
 
-                paddedBitmap.copyPixelsFromBuffer(buffer)
+                    val paddedBitmap = Bitmap.createBitmap(
+                        paddedWidth,
+                        height,
+                        Bitmap.Config.ARGB_8888
+                    )
 
-                latestFrame = Bitmap.createBitmap(
-                    paddedBitmap,
-                    0,
-                    0,
-                    width,
-                    height
-                )
+                    paddedBitmap.copyPixelsFromBuffer(buffer)
 
-                paddedBitmap.recycle()
-            } finally {
-                image.close()
-            }
-        }, null)
+                    latestFrame = Bitmap.createBitmap(
+                        paddedBitmap,
+                        0,
+                        0,
+                        width,
+                        height
+                    )
 
-        virtualDisplay = projection?.createVirtualDisplay(
-            "PhoneControllerScreen",
-            width,
-            height,
-            density,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            imageReader?.surface,
-            null,
-            null
-        )
-
-        projection?.registerCallback(
-            object : MediaProjection.Callback() {
-                override fun onStop() {
-                    stopSelf()
+                    paddedBitmap.recycle()
+                } finally {
+                    image.close()
                 }
-            },
-            null
-        )
+            }, null)
+
+            virtualDisplay = projection?.createVirtualDisplay(
+                "PhoneControllerScreen",
+                width,
+                height,
+                density,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                imageReader?.surface,
+                null,
+                null
+            )
+
+        } catch (e: Exception) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         return START_NOT_STICKY
     }
