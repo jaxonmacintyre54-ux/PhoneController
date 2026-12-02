@@ -7,10 +7,14 @@ import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -20,6 +24,21 @@ class MainActivity : Activity() {
 
     companion object {
         private const val SCREEN_PERMISSION_REQUEST = 1001
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var preview: ImageView
+
+    private val updatePreview = object : Runnable {
+        override fun run() {
+            if (::preview.isInitialized) {
+                val frame = ScreenCaptureService.latestFrame
+                if (frame != null && !frame.isRecycled) {
+                    preview.setImageBitmap(frame)
+                }
+            }
+            handler.postDelayed(this, 300)
+        }
     }
 
     private fun numberBox(hintText: String): EditText {
@@ -34,7 +53,7 @@ class MainActivity : Activity() {
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(32, 32, 32, 32)
+            setPadding(24, 24, 24, 24)
         }
 
         layout.addView(TextView(this).apply {
@@ -42,11 +61,31 @@ class MainActivity : Activity() {
             textSize = 28f
         })
 
+        layout.addView(TextView(this).apply {
+            text = "LIVE SCREEN PREVIEW"
+            textSize = 18f
+        })
+
+        preview = ImageView(this).apply {
+            setBackgroundColor(android.graphics.Color.DKGRAY)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Live phone screen preview"
+        }
+
+        layout.addView(
+            preview,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                260
+            )
+        )
+
         layout.addView(Button(this).apply {
             text = "Start Live Screen Sharing"
             setOnClickListener {
-                val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE)
-                    as MediaProjectionManager
+                val manager = getSystemService(
+                    Context.MEDIA_PROJECTION_SERVICE
+                ) as MediaProjectionManager
 
                 startActivityForResult(
                     manager.createScreenCaptureIntent(),
@@ -61,6 +100,7 @@ class MainActivity : Activity() {
                 stopService(
                     Intent(this@MainActivity, ScreenCaptureService::class.java)
                 )
+                preview.setImageBitmap(null)
                 Toast.makeText(
                     this@MainActivity,
                     "Screen sharing stopped",
@@ -72,7 +112,9 @@ class MainActivity : Activity() {
         layout.addView(Button(this).apply {
             text = "Accessibility Settings"
             setOnClickListener {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                startActivity(
+                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                )
             }
         })
 
@@ -158,6 +200,16 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         scroll.addView(layout)
         setContentView(scroll)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        handler.post(updatePreview)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(updatePreview)
+        super.onPause()
     }
 
     @Deprecated("Deprecated in Android API, retained for compatibility")
