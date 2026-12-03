@@ -60,8 +60,8 @@ private fun checkServerConnection() {
             connection = URL("https://phonecontroller-1.onrender.com/")
                 .openConnection() as HttpURLConnection
 
-            connection.connectTimeout = 10000
-            connection.readTimeout = 10000
+            connection.connectTimeout = 30000
+            connection.readTimeout = 30000
 
             if (connection.responseCode == 200) {
                 "Server connected!"
