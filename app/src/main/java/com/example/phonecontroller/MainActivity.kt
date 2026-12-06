@@ -146,7 +146,18 @@ layout.addView(Button(this).apply {
         }
 
         layout.addView(
-            preview,
+            preview,val recognizedText = TextView(this).apply {
+    text = "Detected screen text will appear here"
+    textSize = 14f
+}
+layout.addView(recognizedText)
+
+layout.addView(Button(this).apply {
+    text = "Read Screen Text"
+    setOnClickListener {
+        recognizeScreen(recognizedText)
+    }
+})
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 260
