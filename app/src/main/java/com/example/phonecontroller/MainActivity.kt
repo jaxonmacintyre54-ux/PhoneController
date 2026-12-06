@@ -1,6 +1,8 @@
 
 package com.example.phonecontroller
-
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
