@@ -1,8 +1,6 @@
 
 package com.example.phonecontroller
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -21,6 +19,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.graphics.Bitmap
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -34,14 +36,18 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var preview: ImageView
 
+    private val networkExecutor = Executors.newSingleThreadExecutor()
+
     private val updatePreview = object : Runnable {
         override fun run() {
             if (::preview.isInitialized) {
                 val frame = ScreenCaptureService.latestFrame
+
                 if (frame != null && !frame.isRecycled) {
                     preview.setImageBitmap(frame)
                 }
             }
+
             handler.postDelayed(this, 300)
         }
     }
@@ -52,70 +58,79 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_NUMBER
         }
     }
-private val networkExecutor = Executors.newSingleThreadExecutor()
 
-private fun checkServerConnection() {
-    networkExecutor.execute {
-        var connection: HttpURLConnection? = null
+    private fun checkServerConnection() {
+        networkExecutor.execute {
+            var connection: HttpURLConnection? = null
 
-        val message = try {
-            connection = URL("https://phonecontroller-1.onrender.com/")
-                .openConnection() as HttpURLConnection
+            val message = try {
+                connection = URL(
+                    "https://phonecontroller-1.onrender.com/"
+                ).openConnection() as HttpURLConnection
 
-            connection.connectTimeout = 30000
-            connection.readTimeout = 30000
+                connection.connectTimeout = 30000
+                connection.readTimeout = 30000
 
-            if (connection.responseCode == 200) {
-                "Server connected!"
-            } else {
-                "Server error: ${connection.responseCode}"
+                if (connection.responseCode == 200) {
+                    "Server connected!"
+                } else {
+                    "Server error: ${connection.responseCode}"
+                }
+            } catch (e: Exception) {
+                "Connection failed: ${e.message}"
+            } finally {
+                connection?.disconnect()
             }
-        } catch (e: Exception) {
-            "Connection failed: ${e.message}"
-        } finally {
-            connection?.disconnect()
-        }
 
-        runOnUiThread {
-            Toast.makeText(
-                this@MainActivity,
-                message,
-                Toast.LENGTH_LONG
-            ).show()
+            runOnUiThread {
+                Toast.makeText(
+                    this@MainActivity,
+                    message,
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
-}
-private fun recognizeScreen(output: TextView) {
-    val frame = ScreenCaptureService.latestFrame
 
-    if (frame == null || frame.isRecycled) {
-        output.text = "No screen available"
-        return
+    private fun recognizeScreen(output: TextView) {
+        val frame = ScreenCaptureService.latestFrame
+
+        if (frame == null || frame.isRecycled) {
+            output.text = "No screen available"
+            return
+        }
+
+        val bitmap = frame.copy(
+            Bitmap.Config.ARGB_8888,
+            false
+        )
+
+        if (bitmap == null) {
+            output.text = "Could not copy screen"
+            return
+        }
+
+        val recognizer = TextRecognition.getClient(
+            TextRecognizerOptions.DEFAULT_OPTIONS
+        )
+
+        recognizer.process(InputImage.fromBitmap(bitmap, 0))
+            .addOnSuccessListener { result ->
+                output.text = result.text.ifBlank {
+                    "No text detected"
+                }
+
+                bitmap.recycle()
+                recognizer.close()
+            }
+            .addOnFailureListener {
+                output.text = "Text recognition failed"
+
+                bitmap.recycle()
+                recognizer.close()
+            }
     }
 
-    val bitmap = frame.copy(
-        android.graphics.Bitmap.Config.ARGB_8888,
-        false
-    )
-
-    val recognizer = TextRecognition.getClient(
-        TextRecognizerOptions.DEFAULT_OPTIONS
-    )
-
-    recognizer.process(InputImage.fromBitmap(bitmap, 0))
-        .addOnSuccessListener { result ->
-            output.text = result.text.ifBlank {
-                "No text detected"
-            }
-            bitmap.recycle()
-            recognizer.close()
-        }
-        .addOnFailureListener {
-            output.text = "Text recognition failed"
-            bitmap.recycle()
-            recognizer.close()
-        }
-}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -128,12 +143,14 @@ private fun recognizeScreen(output: TextView) {
             text = "PhoneController"
             textSize = 28f
         })
-layout.addView(Button(this).apply {
-    text = "Check Server Connection"
-    setOnClickListener {
-        checkServerConnection()
-    }
-})
+
+        layout.addView(Button(this).apply {
+            text = "Check Server Connection"
+            setOnClickListener {
+                checkServerConnection()
+            }
+        })
+
         layout.addView(TextView(this).apply {
             text = "LIVE SCREEN PREVIEW"
             textSize = 18f
@@ -146,26 +163,31 @@ layout.addView(Button(this).apply {
         }
 
         layout.addView(
-            preview,val recognizedText = TextView(this).apply {
-    text = "Detected screen text will appear here"
-    textSize = 14f
-}
-layout.addView(recognizedText)
-
-layout.addView(Button(this).apply {
-    text = "Read Screen Text"
-    setOnClickListener {
-        recognizeScreen(recognizedText)
-    }
-})
+            preview,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 260
             )
         )
 
+        // Screen text recognition
+        val recognizedText = TextView(this).apply {
+            text = "Detected screen text will appear here"
+            textSize = 14f
+        }
+
+        layout.addView(recognizedText)
+
+        layout.addView(Button(this).apply {
+            text = "Read Screen Text"
+            setOnClickListener {
+                recognizeScreen(recognizedText)
+            }
+        })
+
         layout.addView(Button(this).apply {
             text = "Start Live Screen Sharing"
+
             setOnClickListener {
                 val manager = getSystemService(
                     Context.MEDIA_PROJECTION_SERVICE
@@ -180,11 +202,17 @@ layout.addView(Button(this).apply {
 
         layout.addView(Button(this).apply {
             text = "Stop Screen Sharing"
+
             setOnClickListener {
                 stopService(
-                    Intent(this@MainActivity, ScreenCaptureService::class.java)
+                    Intent(
+                        this@MainActivity,
+                        ScreenCaptureService::class.java
+                    )
                 )
+
                 preview.setImageBitmap(null)
+
                 Toast.makeText(
                     this@MainActivity,
                     "Screen sharing stopped",
@@ -195,6 +223,7 @@ layout.addView(Button(this).apply {
 
         layout.addView(Button(this).apply {
             text = "Accessibility Settings"
+
             setOnClickListener {
                 startActivity(
                     Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
@@ -215,6 +244,7 @@ layout.addView(Button(this).apply {
 
         layout.addView(Button(this).apply {
             text = "Tap at Coordinates"
+
             setOnClickListener {
                 val x = tapX.text.toString().toFloatOrNull()
                 val y = tapY.text.toString().toFloatOrNull()
@@ -227,7 +257,8 @@ layout.addView(Button(this).apply {
                     ).show()
                 } else {
                     val success =
-                        PhoneControlService.instance?.tapAt(x, y) ?: false
+                        PhoneControlService.instance?.tapAt(x, y)
+                            ?: false
 
                     Toast.makeText(
                         this@MainActivity,
@@ -255,13 +286,16 @@ layout.addView(Button(this).apply {
 
         layout.addView(Button(this).apply {
             text = "Swipe"
+
             setOnClickListener {
                 val sx = startX.text.toString().toFloatOrNull()
                 val sy = startY.text.toString().toFloatOrNull()
                 val ex = endX.text.toString().toFloatOrNull()
                 val ey = endY.text.toString().toFloatOrNull()
 
-                if (sx == null || sy == null || ex == null || ey == null) {
+                if (sx == null || sy == null ||
+                    ex == null || ey == null
+                ) {
                     Toast.makeText(
                         this@MainActivity,
                         "Fill in all four coordinates",
@@ -269,8 +303,9 @@ layout.addView(Button(this).apply {
                     ).show()
                 } else {
                     val success =
-                        PhoneControlService.instance?.swipe(sx, sy, ex, ey)
-                            ?: false
+                        PhoneControlService.instance?.swipe(
+                            sx, sy, ex, ey
+                        ) ?: false
 
                     Toast.makeText(
                         this@MainActivity,
@@ -306,12 +341,20 @@ layout.addView(Button(this).apply {
 
         if (requestCode == SCREEN_PERMISSION_REQUEST) {
             if (resultCode == RESULT_OK && data != null) {
+
                 val serviceIntent = Intent(
                     this,
                     ScreenCaptureService::class.java
                 ).apply {
-                    putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
-                    putExtra(ScreenCaptureService.EXTRA_DATA, data)
+                    putExtra(
+                        ScreenCaptureService.EXTRA_RESULT_CODE,
+                        resultCode
+                    )
+
+                    putExtra(
+                        ScreenCaptureService.EXTRA_DATA,
+                        data
+                    )
                 }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -325,6 +368,7 @@ layout.addView(Button(this).apply {
                     "Screen sharing started",
                     Toast.LENGTH_SHORT
                 ).show()
+
             } else {
                 Toast.makeText(
                     this,
