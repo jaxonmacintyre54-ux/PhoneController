@@ -85,6 +85,37 @@ private fun checkServerConnection() {
         }
     }
 }
+private fun recognizeScreen(output: TextView) {
+    val frame = ScreenCaptureService.latestFrame
+
+    if (frame == null || frame.isRecycled) {
+        output.text = "No screen available"
+        return
+    }
+
+    val bitmap = frame.copy(
+        android.graphics.Bitmap.Config.ARGB_8888,
+        false
+    )
+
+    val recognizer = TextRecognition.getClient(
+        TextRecognizerOptions.DEFAULT_OPTIONS
+    )
+
+    recognizer.process(InputImage.fromBitmap(bitmap, 0))
+        .addOnSuccessListener { result ->
+            output.text = result.text.ifBlank {
+                "No text detected"
+            }
+            bitmap.recycle()
+            recognizer.close()
+        }
+        .addOnFailureListener {
+            output.text = "Text recognition failed"
+            bitmap.recycle()
+            recognizer.close()
+        }
+}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
